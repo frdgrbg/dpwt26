@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DP World Tour 2026 — Operasyon</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAkXjxnSnbW1M6nJwXn7QeiM151zJ9PqaE",
+  authDomain: "v0-dp-world-tour-operasyon.firebaseapp.com",
+  projectId: "v0-dp-world-tour-operasyon",
+  storageBucket: "v0-dp-world-tour-operasyon.firebasestorage.app",
+  messagingSenderId: "812178275782",
+  appId: "1:812178275782:web:4f7a82f408dd7ceffa46c7",
+  measurementId: "G-7F8R9SS3X4"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ── Varsayılan bölümler ──
+const DEFAULT_SECTIONS = [
+  {id:"turnuva",ico:"🏢",title:"Turnuva Ofisleri",tasks:[
+    {d:"Teknik",items:["Elektrik kontrolü","Priz kontrolü","Klima kontrolü","TV bağlantısı"]},
+    {d:"HK",items:["Masa","Çöp kovası","Sandalye","Genel temizlik"]},
+    {d:"Bilgi İşlem / Promoter",items:["Yazıcı kurulumu","İnternet bağlantısı"]},
+    {d:"F&B",items:["Kahve setup","Su","Cookies"]},
+    {d:"Promoter",items:["Güvenlik","Yazıcı","TV"]},
+  ]},
+  {id:"fizyoterapi",ico:"💆",title:"Fizyoterapi",tasks:[
+    {d:"Teknik",items:["Elektrik kontrolü","Priz kontrolü","Klima kontrolü","TV bağlantısı","Zemin halısı"]},
+    {d:"HK",items:["Havlu","Rulo havlu / peçete","Çöp kovası","Masa","Terlik"]},
+    {d:"Bilgi İşlem",items:["İnternet bağlantısı"]},
+    {d:"F&B",items:["Kahve setup","Cookies","Su","Dergi","İngilizce gazete"]},
+    {d:"Promoter",items:["Güvenlik"]},
+  ]},
+  {id:"doktor",ico:"🏥",title:"Doktor Odası",tasks:[
+    {d:"Teknik",items:["Elektrik kontrolü","Priz kontrolü","Klima kontrolü"]},
+    {d:"HK",items:["Masa","Çöp kovası","Sandalye","Genel temizlik"]},
+    {d:"Ambulans",items:["Kalp şok cihazı (AED)"]},
+  ]},
+  {id:"spor",ico:"🏋️",title:"Spor Salonu",tasks:[
+    {d:"Teknik",items:["TV bağlantısı","Zemin halısı","Klima kontrolü"]},
+    {d:"Bilgi İşlem",items:["İnternet bağlantısı"]},
+    {d:"HK",items:["Küçük yüz havlusu","Rulo havlu / peçete","Küçük masa"]},
+    {d:"F&B",items:["Su","Protein bar"]},
+  ]},
+  {id:"bagstore",ico:"🎒",title:"Bag Store",tasks:[
+    {d:"Resepsiyon",items:["Bag tag","Günlük oyuncu isim listesi"]},
+    {d:"Teknik",items:["30 duvar askılığı (travel bag için)"]},
+    {d:"Promoter",items:["Oyuncu isimlikleri"]},
+  ]},
+  {id:"locker",ico:"🔐",title:"Locker Room",tasks:[
+    {d:"Resepsiyon",items:["Dolap yedek anahtarları","Dolap oyuncu isimlikleri kontrolü","Liste hazırlama"]},
+    {d:"Teknik",items:["Klima kontrolü","Dolaplar kontrolü"]},
+    {d:"HK",items:["Havlu","Terlik","Kişisel bakım kiti","Çöp kovaları","Genel temizlik"]},
+    {d:"Promoter",items:["Güvenlik","Dolap isimlikleri"]},
+  ]},
+  {id:"playerslounge",ico:"🛋️",title:"Players Lounge",tasks:[
+    {d:"Teknik",items:["Klima kontrolü","TV bağlantısı"]},
+    {d:"Bilgi İşlem",items:["İnternet bağlantısı"]},
+    {d:"HK",items:["Genel temizlik"]},
+    {d:"F&B",items:["Masa","Sandalye","Büfe","Dergi","İngilizce gazete"]},
+    {d:"Mutfak",items:["Büfe hazırlığı"]},
+    {d:"Promoter",items:["Güvenlik"]},
+    {d:"Kalite Kontrol",items:["Menü kontrolü","Çevre denetimi"]},
+  ]},
+  {id:"caddy",ico:"⛳",title:"Caddy Lounge & Range",tasks:[
+    {d:"Range Operasyon",items:["Piramit kurulumu","Top temizleme","Top ayrıştırma"]},
+    {d:"HK",items:["Genel temizlik","Çöp kovası","Antrenman green arkası tuvalet temizliği","Tuvalet kontrolü"]},
+    {d:"F&B",items:["Masa","Sandalye"]},
+    {d:"Mutfak",items:["Büfe hazırlığı"]},
+    {d:"Kalite Kontrol",items:["Menü kontrolü","Çevre denetimi"]},
+  ]},
+  {id:"saha",ico:"🏌️",title:"Saha Operasyon",tasks:[
+    {d:"Kulüp",items:["Seyirci izleme alanlarını belirleme"]},
+    {d:"Promoter",items:["Hole sign kurulumu","Board kurulumu"]},
+    {d:"Marketing",items:["Tabela kurulumu","Sign kurulumu"]},
+    {d:"Peyzaj",items:["Kulüp binası etrafı düzenleme"]},
+  ]},
+  {id:"tvcompound",ico:"📺",title:"TV Compound",tasks:[
+    {d:"Teknik",items:["İnternet pod kurulumu"]},
+    {d:"Promoter",items:["İnternet yerel firma operatör kurulumu"]},
+    {d:"F&B",items:["Kahve setup","Su","Cookies"]},
+    {d:"HK",items:["Çevre temizliği","Çöp kovaları"]},
+  ]},
+  {id:"media",ico:"📷",title:"Media Staff",tasks:[
+    {d:"Promoter",items:["Masa kurulumu","Sandalye","İnternet kablo kurulumu","Alt yapı kurulumu"]},
+    {d:"Teknik",items:["Garaj alanı duvar tadilatı","Elektrik prizleri","TV kurulumu"]},
+  ]},
+  {id:"koy",ico:"🏘️",title:"Turnuva Köyü",tasks:[
+    {d:"HK",items:["Bölge genel temizliği"]},
+    {d:"F&B",items:["Public yemek & içecek"]},
+    {d:"Mutfak",items:["Fast food menü hazırlığı"]},
+    {d:"Muhasebe & Cost",items:["Kasiyer"]},
+    {d:"Proshop Mağaza",items:["Turnuva özel baskılı ürünler"]},
+    {d:"Promoter",items:["Sponsor alanları düzenleme","Volunteer organizasyonu","Akreditasyon alanı belirleme","Giriş kontrolü","Güvenlik"]},
+  ]},
+];
+
+let SECTIONS = JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+let currentUser=null, currentSection='overview', state={}, onlineUsers={}, deptOpen={};
+let unsubTasks=null, unsubUsers=null, unsubSections=null;
+const isAdmin = ()=> currentUser?.dept === 'Yönetim';
+
+function taskKey(sid,dept,i){return sid+'|'+dept+'|'+i;}
+function fbKey(k){return k.replace(/[|]/g,'__');}
+function slugify(t){return t.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9\-]/g,'').slice(0,30)+'-'+Date.now().toString(36);}
+function randomColor(name){const c=['#4ade80','#60a5fa','#f87171','#fbbf24','#a78bfa','#34d399','#fb923c','#e879f9'];let h=0;for(let x of name)h=x.charCodeAt(0)+((h<<5)-h);return c[Math.abs(h)%c.length];}
+function now(){return new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});}
+
+// ── Firebase ──
+async function fbSetTask(k,data){await setDoc(doc(db,"tasks",fbKey(k)),{key:k,...data});}
+async function fbDeleteTask(k){await deleteDoc(doc(db,"tasks",fbKey(k)));}
+async function fbSetUser(u){await setDoc(doc(db,"users",u.name.replace(/\s/g,'_')),{...u,ts:Date.now()});}
+async function fbDeleteUser(name){await deleteDoc(doc(db,"users",name.replace(/\s/g,'_')));}
+async function fbSaveSection(sec){await setDoc(doc(db,"sections",sec.id),{...sec,tasks:JSON.stringify(sec.tasks)});}
+async function fbDeleteSection(id){
+  await deleteDoc(doc(db,"sections",id));
+  // also delete related tasks
+  const snap = await getDocs(collection(db,"tasks"));
+  const dels = [];
+  snap.forEach(d=>{ if(d.data().key?.startsWith(id+'|')) dels.push(deleteDoc(doc(db,"tasks",d.id))); });
+  await Promise.all(dels);
+}
+
+function subscribeAll(){
+  // Sections from Firebase (overrides defaults if exists)
+  unsubSections = onSnapshot(collection(db,"sections"), snap=>{
+    if(!snap.empty){
+      const fbSecs = [];
+      snap.forEach(d=>{
+        const data=d.data();
+        try{ fbSecs.push({...data, tasks: typeof data.tasks==='string'?JSON.parse(data.tasks):data.tasks}); }
+        catch(e){}
+      });
+      if(fbSecs.length>0){
+        fbSecs.sort((a,b)=>(a.order||0)-(b.order||0));
+        SECTIONS.length=0; fbSecs.forEach(s=>SECTIONS.push(s));
+        renderSidebar(); renderContent();
+      }
+    }
+  });
+  unsubTasks=onSnapshot(collection(db,"tasks"),snap=>{
+    state={};snap.forEach(d=>{const data=d.data();state[data.key]=data;});
+    renderSidebar();renderContent();
+  });
+  unsubUsers=onSnapshot(collection(db,"users"),snap=>{
+    onlineUsers={};snap.forEach(d=>{const data=d.data();onlineUsers[data.name]=data;});
+    renderOnlineBar();
+  });
+}
+
+// ── Login ──
+window.doLogin=async function(){
+  const name=document.getElementById('login-name').value.trim();
+  const dept=document.getElementById('login-dept').value;
+  if(!name||!dept){showToast('Lütfen ad ve departman girin.','error');return;}
+  const btn=document.querySelector('.btn-primary');
+  btn.textContent='Bağlanıyor...';btn.disabled=true;
+  try{
+    currentUser={name,dept,initials:name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2),color:randomColor(name)};
+    await fbSetUser(currentUser);
+    subscribeAll();
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app-screen').style.display='block';
+    showToast('Bağlandı ✓','success');
+    document.getElementById('top-username').textContent=currentUser.name;
+    const av=document.getElementById('top-avatar');
+    av.textContent=currentUser.initials;av.style.background=currentUser.color;av.style.color='#fff';
+    if(isAdmin()) document.getElementById('admin-btn').style.display='inline-flex';
+    window.addEventListener('beforeunload',()=>fbDeleteUser(currentUser.name));
+  }catch(e){showToast('Bağlantı hatası: '+e.message,'error');btn.textContent='Giriş Yap →';btn.disabled=false;}
+};
+
+window.doLogout=async function(){
+  await fbDeleteUser(currentUser.name);
+  if(unsubTasks)unsubTasks();if(unsubUsers)unsubUsers();if(unsubSections)unsubSections();
+  currentUser=null;state={};onlineUsers={};
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('app-screen').style.display='none';
+  document.getElementById('admin-btn').style.display='none';
+};
+
+// ── Online bar ──
+function renderOnlineBar(){
+  const bar=document.getElementById('online-bar');
+  const users=Object.values(onlineUsers);
+  bar.innerHTML=`<div class="online-dot"></div><span style="margin-right:6px;white-space:nowrap;flex-shrink:0">${users.length} çevrimiçi</span>`;
+  users.forEach(u=>{const chip=document.createElement('div');chip.className='online-chip';chip.innerHTML=`<div class="av" style="background:${u.color||'#4ade80'};color:#fff">${u.initials}</div>${u.name.split(' ')[0]}`;bar.appendChild(chip);});
+}
+
+// ── Sidebar ──
+function renderSidebar(){
+  const sb=document.getElementById('sidebar');
+  let html=`<div class="sidebar-section"><div class="sidebar-label">Genel</div>
+    <button class="sidebar-item ${currentSection==='overview'?'active':''}" onclick="setSection('overview')"><span class="ico">📊</span><span>Özet</span></button>
+  </div><div class="sidebar-section"><div class="sidebar-label">Alanlar</div>`;
+  SECTIONS.forEach(s=>{
+    const{done,total}=secStats(s.id);const allDone=done===total&&total>0;
+    html+=`<button class="sidebar-item ${currentSection===s.id?'active':''} ${allDone?'done-all':''}" onclick="setSection('${s.id}')">
+      <span class="ico">${s.ico}</span><span>${s.title}</span><span class="sidebar-badge">${done}/${total}</span></button>`;
+  });
+  sb.innerHTML=html+`</div>`;
+}
+
+window.setSection=function(id){currentSection=id;renderSidebar();renderContent();};
+
+// ── Stats ──
+function secStats(sid){
+  const sec=SECTIONS.find(s=>s.id===sid);if(!sec)return{done:0,total:0};
+  let done=0,total=0;
+  sec.tasks.forEach(d=>d.items.forEach((_,i)=>{total++;if(state[taskKey(sid,d.d,i)]?.done)done++;}));
+  return{done,total};
+}
+function globalStats(){
+  let done=0,total=0,secsDone=0;
+  SECTIONS.forEach(s=>{const st=secStats(s.id);done+=st.done;total+=st.total;if(st.done===st.total&&st.total>0)secsDone++;});
+  return{done,total,secsDone,pending:total-done};
+}
+
+// ── Content ──
+function renderContent(){
+  const c=document.getElementById('content');
+  currentSection==='overview'?renderOverview(c):renderSection(c,currentSection);
+}
+
+function renderOverview(c){
+  const{done,total,secsDone,pending}=globalStats();const pct=total?Math.round(done/total*100):0;
+  let html=`<div class="fade-up"><div style="margin-bottom:24px">
+    <div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:4px">GENEL DURUM</div>
+    <h2 style="font-size:22px;font-weight:600">Turnuva Operasyon Özeti</h2>
+    <div style="font-size:11px;background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.3);color:#4ade80;padding:6px 12px;border-radius:8px;margin-top:8px;display:inline-block">🟢 Firebase bağlı — gerçek zamanlı sync aktif</div>
+  </div>
+  <div class="overview-grid">
+    <div class="ov-card green"><div class="ov-val">${pct}%</div><div class="ov-lbl">Tamamlanan</div></div>
+    <div class="ov-card blue"><div class="ov-val">${done}</div><div class="ov-lbl">Görev Yapıldı</div></div>
+    <div class="ov-card amber"><div class="ov-val">${pending}</div><div class="ov-lbl">Bekliyor</div></div>
+    <div class="ov-card red"><div class="ov-val">${SECTIONS.length-secsDone}</div><div class="ov-lbl">Alan Bekliyor</div></div>
+  </div>
+  <div class="glob-prog">
+    <div class="glob-prog-top"><span>Genel İlerleme</span><span>${done} / ${total} görev</span></div>
+    <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+  </div>
+  <div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:12px">ALAN BAZINDA DURUM</div>`;
+  SECTIONS.forEach(s=>{
+    const{done:d,total:t}=secStats(s.id);const p=t?Math.round(d/t*100):0;
+    const clr=p===100?'var(--green)':p>50?'var(--amber)':'var(--text3)';
+    html+=`<div onclick="setSection('${s.id}')" style="cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;transition:border-color .15s" onmouseover="this.style.borderColor='var(--border2)'" onmouseout="this.style.borderColor='var(--border)'">
+      <span style="font-size:18px;width:24px;text-align:center">${s.ico}</span>
+      <span style="font-size:13px;flex:1;font-weight:500">${s.title}</span>
+      <div style="width:80px"><div class="prog-track" style="height:4px"><div class="prog-fill" style="width:${p}%;background:${clr}"></div></div></div>
+      <span style="font-size:12px;font-family:'DM Mono',monospace;color:${clr};min-width:48px;text-align:right">${d}/${t}</span>
+    </div>`;
+  });
+  c.innerHTML=html+`</div>`;
+}
+
+function renderSection(c,sid){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  if(!sec){setSection('overview');return;}
+  const{done,total}=secStats(sid);const pct=total?Math.round(done/total*100):0;
+  let html=`<div class="fade-up"><div class="sec-heading">
+    <h2><span class="sec-ico">${sec.ico}</span>${sec.title}</h2>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:12px;color:var(--text2);font-family:'DM Mono',monospace">${done}/${total}</span>
+      ${isAdmin()?`<button class="btn-sm" onclick="openAdminSection('${sid}')" style="font-size:11px;padding:4px 10px">✏️ Düzenle</button>`:''}
+    </div>
+  </div>
+  <div class="glob-prog" style="margin-bottom:20px"><div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div></div>`;
+  sec.tasks.forEach(dept=>{
+    const doneCount=dept.items.filter((_,i)=>state[taskKey(sid,dept.d,i)]?.done).length;
+    const dk=sid+'_'+dept.d.replace(/[^a-zA-Z0-9]/g,'_');
+    const isOpen=deptOpen[dk]!==false;
+    html+=`<div class="task-card"><div class="dept-header" onclick="toggleDept('${dk}')">
+      <span class="dept-name">${dept.d}</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="dept-prog">${doneCount}/${dept.items.length}</span>
+      </div>
+    </div><div class="dept-body" id="dept-${dk}" style="display:${isOpen?'block':'none'}">`;
+    dept.items.forEach((item,i)=>{
+      const k=taskKey(sid,dept.d,i);const s=state[k];const isDone=s?.done;
+      html+=`<div class="task-row ${isDone?'done':''}" onclick="toggleTask('${k}','${sid}')">
+        <div class="task-check"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4l2.5 2.5L9 1" stroke="#052e16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <span class="task-label">${item}</span>
+        ${isDone?`<span class="task-who">${s.who} ${s.time||''}</span>`:''}
+      </div>`;
+    });
+    html+=`</div></div>`;
+  });
+  c.innerHTML=html+`</div>`;
+}
+
+window.toggleDept=function(key){
+  const el=document.getElementById('dept-'+key);if(!el)return;
+  const isOpen=el.style.display!=='none';el.style.display=isOpen?'none':'block';deptOpen[key]=!isOpen;
+};
+
+window.toggleTask=async function(k,sid){
+  try{
+    if(state[k]?.done){await fbDeleteTask(k);}
+    else{await fbSetTask(k,{done:true,who:currentUser.name,dept:currentUser.dept,time:now()});}
+  }catch(e){showToast('Kayıt hatası: '+e.message,'error');}
+};
+
+// ════════════════════════════════════════
+// ── YÖNETİM PANELİ ──
+// ════════════════════════════════════════
+
+window.openAdmin=function(){
+  if(!isAdmin()){showToast('Bu özellik sadece Yönetim departmanına açıktır.','error');return;}
+  renderAdminPanel();
+  document.getElementById('admin-modal').classList.add('open');
+};
+window.closeAdmin=function(){document.getElementById('admin-modal').classList.remove('open');};
+
+function renderAdminPanel(){
+  const c=document.getElementById('admin-content');
+  let html=`<div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px">Yönetim Paneli</div>
+      <div style="font-size:16px;font-weight:600">${SECTIONS.length} Alan — ${SECTIONS.reduce((a,s)=>a+s.tasks.reduce((b,d)=>b+d.items.length,0),0)} Görev</div>
+    </div>
+    <button class="btn-sm green" onclick="openNewSectionModal()">+ Yeni Alan</button>
+  </div>`;
+  SECTIONS.forEach((s,si)=>{
+    const total=s.tasks.reduce((a,d)=>a+d.items.length,0);
+    html+=`<div class="admin-sec-card">
+      <div class="admin-sec-header">
+        <span style="font-size:16px">${s.ico}</span>
+        <span style="font-size:13px;font-weight:500;flex:1">${s.title}</span>
+        <span style="font-size:11px;color:var(--text3);margin-right:8px">${total} görev</span>
+        <button class="btn-sm" onclick="openEditSectionModal('${s.id}')" style="font-size:11px;padding:3px 8px;margin-right:4px">✏️</button>
+        <button class="btn-sm" onclick="confirmDeleteSection('${s.id}')" style="font-size:11px;padding:3px 8px;color:#f87171;border-color:#f87171">🗑️</button>
+      </div>
+      <div style="padding:8px 12px">`;
+    s.tasks.forEach((dept,di)=>{
+      html+=`<div style="margin-bottom:6px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <span style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em">${dept.d}</span>
+          <div style="display:flex;gap:4px">
+            <button class="btn-sm" onclick="openAddTaskModal('${s.id}','${di}')" style="font-size:10px;padding:2px 7px">+ Görev</button>
+            <button class="btn-sm" onclick="confirmDeleteDept('${s.id}','${di}')" style="font-size:10px;padding:2px 7px;color:#f87171;border-color:#f87171">Sil</button>
+          </div>
+        </div>`;
+      dept.items.forEach((item,ii)=>{
+        html+=`<div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:12px;flex:1;color:var(--text2)">${item}</span>
+          <button onclick="openEditTaskModal('${s.id}','${di}','${ii}')" style="background:none;border:none;cursor:pointer;font-size:12px;color:var(--text3);padding:0 4px">✏️</button>
+          <button onclick="confirmDeleteTask('${s.id}','${di}','${ii}')" style="background:none;border:none;cursor:pointer;font-size:12px;color:#f87171;padding:0 4px">✕</button>
+        </div>`;
+      });
+      html+=`</div>`;
+    });
+    html+=`<button class="btn-sm" onclick="openAddDeptModal('${s.id}')" style="font-size:11px;margin-top:6px;width:100%">+ Departman Ekle</button>`;
+    html+=`</div></div>`;
+  });
+  c.innerHTML=html;
+}
+
+// ── Alan düzenleme modalı ──
+window.openAdminSection=function(sid){
+  openEditSectionModal(sid);
+  document.getElementById('admin-modal').classList.add('open');
+};
+
+window.openEditSectionModal=function(sid){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  document.getElementById('admin-modal').classList.add('open');
+  renderAdminPanel();
+  // scroll to section
+  setTimeout(()=>{
+    const cards=document.querySelectorAll('.admin-sec-card');
+    const idx=SECTIONS.findIndex(s=>s.id===sid);
+    if(cards[idx])cards[idx].scrollIntoView({behavior:'smooth',block:'center'});
+  },100);
+};
+
+// ── Yeni Alan ──
+window.openNewSectionModal=function(){
+  showSubModal(`
+    <h3>Yeni Alan Ekle</h3>
+    <div class="field"><label>ALAN ADI</label><input id="ns-title" placeholder="örn: Medya Tribünü" /></div>
+    <div class="field"><label>EMOJİ (İkon)</label><input id="ns-ico" placeholder="örn: 🎙️" maxlength="2" style="font-size:20px;width:80px" /></div>
+    <div class="field"><label>İLK DEPARTMAN</label><input id="ns-dept" placeholder="örn: Teknik" /></div>
+    <div class="field"><label>İLK GÖREVLER (her satıra bir görev)</label><textarea id="ns-tasks" rows="4" placeholder="Elektrik kontrolü&#10;Priz kontrolü&#10;Klima kontrolü"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm green" onclick="saveNewSection()">Kaydet →</button>
+    </div>
+  `);
+};
+
+window.saveNewSection=async function(){
+  const title=document.getElementById('ns-title').value.trim();
+  const ico=document.getElementById('ns-ico').value.trim()||'📋';
+  const dept=document.getElementById('ns-dept').value.trim();
+  const tasksRaw=document.getElementById('ns-tasks').value.trim();
+  if(!title||!dept){showToast('Alan adı ve departman zorunlu.','error');return;}
+  const items=tasksRaw.split('\n').map(t=>t.trim()).filter(Boolean);
+  const id=slugify(title);
+  const newSec={id,ico,title,tasks:[{d:dept,items:items.length?items:['Görev 1']}],order:SECTIONS.length};
+  SECTIONS.push(newSec);
+  await fbSaveSection(newSec);
+  closeSubModal();renderAdminPanel();renderSidebar();
+  showToast(title+' alanı eklendi ✓','success');
+};
+
+// ── Departman ekle ──
+window.openAddDeptModal=function(sid){
+  showSubModal(`
+    <h3>Departman Ekle</h3>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:16px">Alan: ${SECTIONS.find(s=>s.id===sid)?.title}</p>
+    <div class="field"><label>DEPARTMAN ADI</label><input id="ad-dept" placeholder="örn: Güvenlik" /></div>
+    <div class="field"><label>GÖREVLER (her satıra bir görev)</label><textarea id="ad-tasks" rows="4" placeholder="Giriş kontrolü&#10;Alan güvenliği"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm green" onclick="saveNewDept('${sid}')">Kaydet →</button>
+    </div>
+  `);
+};
+
+window.saveNewDept=async function(sid){
+  const dept=document.getElementById('ad-dept').value.trim();
+  const tasksRaw=document.getElementById('ad-tasks').value.trim();
+  if(!dept){showToast('Departman adı zorunlu.','error');return;}
+  const items=tasksRaw.split('\n').map(t=>t.trim()).filter(Boolean);
+  const sec=SECTIONS.find(s=>s.id===sid);
+  sec.tasks.push({d:dept,items:items.length?items:['Görev 1']});
+  await fbSaveSection(sec);
+  closeSubModal();renderAdminPanel();renderSidebar();
+  showToast('Departman eklendi ✓','success');
+};
+
+// ── Görev ekle ──
+window.openAddTaskModal=function(sid,di){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  showSubModal(`
+    <h3>Görev Ekle</h3>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:16px">${sec?.title} → ${sec?.tasks[di]?.d}</p>
+    <div class="field"><label>YENİ GÖREVLER (her satıra bir görev)</label><textarea id="at-tasks" rows="5" placeholder="Masa kurulumu&#10;Sandalye düzeni"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm green" onclick="saveNewTask('${sid}','${di}')">Kaydet →</button>
+    </div>
+  `);
+};
+
+window.saveNewTask=async function(sid,di){
+  const tasksRaw=document.getElementById('at-tasks').value.trim();
+  if(!tasksRaw){showToast('En az bir görev girin.','error');return;}
+  const items=tasksRaw.split('\n').map(t=>t.trim()).filter(Boolean);
+  const sec=SECTIONS.find(s=>s.id===sid);
+  sec.tasks[di].items.push(...items);
+  await fbSaveSection(sec);
+  closeSubModal();renderAdminPanel();renderSidebar();
+  showToast(items.length+' görev eklendi ✓','success');
+};
+
+// ── Görev düzenle ──
+window.openEditTaskModal=function(sid,di,ii){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  const current=sec?.tasks[di]?.items[ii]||'';
+  showSubModal(`
+    <h3>Görevi Düzenle</h3>
+    <div class="field"><label>GÖREV ADI</label><input id="et-task" value="${current.replace(/"/g,'&quot;')}" /></div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm green" onclick="saveEditTask('${sid}','${di}','${ii}')">Kaydet →</button>
+    </div>
+  `);
+};
+
+window.saveEditTask=async function(sid,di,ii){
+  const val=document.getElementById('et-task').value.trim();
+  if(!val){showToast('Görev adı boş olamaz.','error');return;}
+  const sec=SECTIONS.find(s=>s.id===sid);
+  sec.tasks[di].items[ii]=val;
+  await fbSaveSection(sec);
+  closeSubModal();renderAdminPanel();
+  if(currentSection===sid)renderContent();
+  showToast('Görev güncellendi ✓','success');
+};
+
+// ── Sil işlemleri ──
+window.confirmDeleteTask=function(sid,di,ii){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  const item=sec?.tasks[di]?.items[ii];
+  showSubModal(`
+    <h3>Görevi Sil</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">"<strong>${item}</strong>" görevini silmek istiyor musunuz?</p>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm" onclick="deleteTask('${sid}','${di}','${ii}')" style="color:#f87171;border-color:#f87171">Sil</button>
+    </div>
+  `);
+};
+
+window.deleteTask=async function(sid,di,ii){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  sec.tasks[di].items.splice(Number(ii),1);
+  if(sec.tasks[di].items.length===0) sec.tasks.splice(Number(di),1);
+  await fbSaveSection(sec);
+  closeSubModal();renderAdminPanel();
+  if(currentSection===sid)renderContent();
+  showToast('Görev silindi','info');
+};
+
+window.confirmDeleteDept=function(sid,di){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  showSubModal(`
+    <h3>Departmanı Sil</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">"<strong>${sec?.tasks[di]?.d}</strong>" departmanı ve tüm görevleri silinecek.</p>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm" onclick="deleteDept('${sid}','${di}')" style="color:#f87171;border-color:#f87171">Sil</button>
+    </div>
+  `);
+};
+
+window.deleteDept=async function(sid,di){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  sec.tasks.splice(Number(di),1);
+  await fbSaveSection(sec);
+  closeSubModal();renderAdminPanel();
+  if(currentSection===sid)renderContent();
+  showToast('Departman silindi','info');
+};
+
+window.confirmDeleteSection=function(sid){
+  const sec=SECTIONS.find(s=>s.id===sid);
+  showSubModal(`
+    <h3>Alanı Sil</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px">"<strong>${sec?.title}</strong>" alanı ve tüm görevleri kalıcı olarak silinecek.</p>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closeSubModal()">İptal</button>
+      <button class="btn-sm" onclick="deleteSection('${sid}')" style="color:#f87171;border-color:#f87171">Kalıcı Sil</button>
+    </div>
+  `);
+};
+
+window.deleteSection=async function(sid){
+  await fbDeleteSection(sid);
+  const idx=SECTIONS.findIndex(s=>s.id===sid);
+  if(idx>-1)SECTIONS.splice(idx,1);
+  if(currentSection===sid)currentSection='overview';
+  closeSubModal();closeAdmin();renderSidebar();renderContent();
+  showToast('Alan silindi','info');
+};
+
+// ── Sub modal helper ──
+function showSubModal(html){
+  document.getElementById('sub-modal-content').innerHTML=html;
+  document.getElementById('sub-modal').classList.add('open');
+}
+window.closeSubModal=function(){document.getElementById('sub-modal').classList.remove('open');};
+
+// ── PDF ──
+window.openPDF=function(){document.getElementById('pdf-modal').classList.add('open');};
+window.closePDF=function(){document.getElementById('pdf-modal').classList.remove('open');};
+window.generatePDF=function(){
+  const inclDone=document.getElementById('pdf-done').checked;
+  const inclPending=document.getElementById('pdf-pending').checked;
+  const timestamp=document.getElementById('pdf-timestamp').checked;
+  let content=`TURKISH AIRLINES DP WORLD TOUR 2026\nNATIONAL GOLF CLUB — OPERASYON RAPORU\n`;
+  if(timestamp)content+=`Tarih: ${new Date().toLocaleString('tr-TR')}\n`;
+  content+=`Hazırlayan: ${currentUser.name} (${currentUser.dept})\n${'─'.repeat(50)}\n\n`;
+  const{done,total}=globalStats();
+  content+=`GENEL DURUM: ${done}/${total} görev tamamlandı (%${Math.round(done/total*100)})\n\n`;
+  SECTIONS.forEach(s=>{
+    const{done:d,total:t}=secStats(s.id);
+    content+=`${s.title.toUpperCase()} [${d}/${t}]\n`;
+    s.tasks.forEach(dept=>{
+      dept.items.forEach((item,i)=>{
+        const k=taskKey(s.id,dept.d,i);const isDone=state[k]?.done;
+        if((isDone&&inclDone)||(!isDone&&inclPending)){
+          const who=isDone?` (${state[k].who}, ${state[k].time||''})`:' ';
+          content+=`  ${isDone?'✓':'○'} [${dept.d}] ${item}${who}\n`;
+        }
+      });
+    });
+    content+='\n';
+  });
+  const blob=new Blob([content],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`dpwt2026_rapor_${new Date().toISOString().slice(0,10)}.txt`;a.click();closePDF();
+};
+
+function showToast(msg,type='info'){
+  const colors={success:'#4ade80',error:'#f87171',info:'#60a5fa'};
+  const t=document.createElement('div');
+  t.style.cssText=`position:fixed;bottom:24px;right:24px;z-index:9999;background:var(--card);border:1px solid ${colors[type]};color:var(--text);padding:10px 16px;border-radius:10px;font-size:13px;font-family:'DM Sans',sans-serif;animation:fadeUp .3s ease;max-width:300px;box-shadow:0 4px 20px rgba(0,0,0,.4)`;
+  t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3500);
+}
+window.showToast=showToast;
+</script>
+
+<style>
+:root{--bg:#0d0f0e;--bg2:#141714;--bg3:#1a1d1a;--card:#1e221e;--border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.12);--text:#e8ebe6;--text2:#8a9088;--text3:#5a5e58;--green:#4ade80;--green2:#16a34a;--green3:#052e16;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--radius:10px;--radius-lg:16px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+#login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 40%,#0a2e1a 0%,var(--bg) 60%);padding:24px}
+.login-box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--border2);border-radius:20px;padding:40px 36px}
+.login-logo{font-size:11px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;color:var(--green);margin-bottom:8px}
+.login-box h1{font-size:22px;font-weight:600;margin-bottom:4px}
+.login-box p{font-size:13px;color:var(--text2);margin-bottom:32px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px;letter-spacing:.04em}
+.field input,.field select,.field textarea{width:100%;padding:10px 14px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green)}
+.field select option{background:var(--bg2)}
+.btn-primary{width:100%;padding:12px;background:var(--green);color:#052e16;border:none;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .2s,transform .1s;margin-top:8px}
+.btn-primary:hover{opacity:.9}.btn-primary:active{transform:scale(.98)}.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.login-hint{font-size:11px;color:var(--text3);text-align:center;margin-top:16px}
+#app-screen{display:none;min-height:100vh}
+.topbar{position:sticky;top:0;z-index:100;background:rgba(13,15,14,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:56px}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-logo{font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+.topbar-sep{width:1px;height:16px;background:var(--border2)}
+.topbar-title{font-size:13px;color:var(--text2)}
+.topbar-right{display:flex;align-items:center;gap:8px}
+.user-chip{display:flex;align-items:center;gap:7px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:4px 12px 4px 6px;font-size:12px;color:var(--text2)}
+.user-avatar{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600}
+.btn-sm{padding:6px 12px;font-size:12px;font-weight:500;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text2);cursor:pointer;font-family:'DM Sans',sans-serif;transition:background .15s,color .15s;display:inline-flex;align-items:center;gap:4px}
+.btn-sm:hover{background:var(--border);color:var(--text)}
+.btn-sm.green{background:var(--green3);border-color:var(--green2);color:var(--green)}.btn-sm.green:hover{background:#0a4d22}
+.btn-sm.amber{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.4);color:var(--amber)}
+.online-bar{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);overflow-x:auto}
+.online-dot{width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.online-chip{display:flex;align-items:center;gap:5px;background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:3px 10px 3px 6px;white-space:nowrap}
+.online-chip .av{width:16px;height:16px;border-radius:50%;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.main{display:flex;height:calc(100vh - 88px)}
+.sidebar{width:220px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);overflow-y:auto;padding:16px 10px}
+.sidebar-section{margin-bottom:6px}
+.sidebar-label{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);padding:6px 10px 4px}
+.sidebar-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background .15s;font-size:13px;color:var(--text2);border:none;background:none;width:100%;text-align:left;font-family:'DM Sans',sans-serif}
+.sidebar-item:hover{background:var(--bg3);color:var(--text)}.sidebar-item.active{background:var(--green3);color:var(--green)}
+.sidebar-item .ico{font-size:15px;width:18px;text-align:center}
+.sidebar-badge{margin-left:auto;font-size:10px;font-weight:600;padding:1px 6px;border-radius:10px;background:var(--bg3);color:var(--text3)}
+.sidebar-item.active .sidebar-badge{background:rgba(74,222,128,.15);color:var(--green)}
+.sidebar-item.done-all .sidebar-badge{background:rgba(74,222,128,.2);color:var(--green)}
+.content{flex:1;overflow-y:auto;padding:24px}
+.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}
+.ov-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.ov-card .ov-val{font-size:28px;font-weight:600;margin-bottom:2px;font-family:'DM Mono',monospace}
+.ov-card .ov-lbl{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.08em}
+.ov-card.green .ov-val{color:var(--green)}.ov-card.amber .ov-val{color:var(--amber)}.ov-card.red .ov-val{color:var(--red)}.ov-card.blue .ov-val{color:var(--blue)}
+.glob-prog{margin-bottom:28px}
+.glob-prog-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.glob-prog-top span:first-child{font-size:13px;font-weight:500}
+.glob-prog-top span:last-child{font-size:11px;color:var(--text2);font-family:'DM Mono',monospace}
+.prog-track{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;background:var(--green);transition:width .4s ease}
+.sec-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.sec-heading h2{font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.sec-heading h2 .sec-ico{font-size:18px}
+.task-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:10px}
+.dept-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.dept-header:hover{background:var(--bg3)}
+.dept-name{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)}
+.dept-prog{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace}
+.task-row{display:flex;align-items:center;gap:12px;padding:9px 16px;transition:background .12s;cursor:pointer}
+.task-row:hover{background:rgba(255,255,255,.03)}
+.task-check{width:18px;height:18px;flex-shrink:0;border:1.5px solid var(--border2);border-radius:5px;display:flex;align-items:center;justify-content:center;transition:all .15s;background:transparent}
+.task-row.done .task-check{background:var(--green);border-color:var(--green)}
+.task-check svg{display:none}.task-row.done .task-check svg{display:block}
+.task-label{font-size:13px;color:var(--text);transition:color .15s;flex:1}
+.task-row.done .task-label{color:var(--text3);text-decoration:line-through}
+.task-who{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;white-space:nowrap}
+/* Modaller */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border2);border-radius:20px;padding:28px;width:100%;max-width:480px;margin:auto}
+.modal h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--text2);margin-bottom:12px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.pdf-options label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);margin-bottom:10px;cursor:pointer}
+.pdf-options input[type=checkbox]{accent-color:var(--green)}
+/* Admin panel */
+#admin-modal .modal{max-width:600px;max-height:85vh;overflow-y:auto;padding:20px}
+.admin-sec-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.admin-sec-header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg3);border-bottom:1px solid var(--border)}
+/* Sub modal */
+#sub-modal{z-index:300}
+#sub-modal .modal{max-width:420px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .3s ease forwards}
+@media(max-width:640px){.sidebar{width:56px}.sidebar-item span:not(.ico){display:none}.sidebar-badge,.sidebar-label{display:none}.content{padding:16px}.overview-grid{grid-template-columns:1fr 1fr}.topbar-title{display:none}}
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-box fade-up">
+    <div class="login-logo">DP World Tour 2026</div>
+    <h1>Hoş Geldiniz</h1>
+    <p>National Golf Club — Turnuva Operasyon Sistemi</p>
+    <div class="field"><label>AD SOYAD</label><input type="text" id="login-name" placeholder="Adınızı girin" /></div>
+    <div class="field">
+      <label>DEPARTMAN</label>
+      <select id="login-dept">
+        <option value="">Departman seçin...</option>
+        <option>Teknik</option><option>HK</option><option>F&B</option>
+        <option>Bilgi İşlem</option><option>Promoter</option><option>Resepsiyon</option>
+        <option>Mutfak</option><option>Kalite Kontrol</option><option>Ambulans</option>
+        <option>Range Operasyon</option><option>Kulüp</option><option>Marketing</option>
+        <option>Peyzaj</option><option>Muhasebe & Cost</option><option>Proshop Mağaza</option>
+        <option>Yönetim</option>
+      </select>
+    </div>
+    <button class="btn-primary" onclick="doLogin()">Giriş Yap →</button>
+    <div class="login-hint">taoperation.com — National Golf Club</div>
+  </div>
+</div>
+
+<div id="app-screen">
+  <div class="online-bar" id="online-bar"><div class="online-dot"></div></div>
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">DP World Tour '26</span>
+      <div class="topbar-sep"></div>
+      <span class="topbar-title">National Golf Club</span>
+    </div>
+    <div class="topbar-right">
+      <button id="admin-btn" class="btn-sm amber" onclick="openAdmin()" style="display:none">⚙️ Yönetim</button>
+      <button class="btn-sm green" onclick="openPDF()">PDF Rapor</button>
+      <div class="user-chip">
+        <div class="user-avatar" id="top-avatar"></div>
+        <span id="top-username"></span>
+      </div>
+      <button class="btn-sm" onclick="doLogout()">Çıkış</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<!-- PDF Modal -->
+<div class="modal-overlay" id="pdf-modal">
+  <div class="modal">
+    <h3>PDF Rapor Oluştur</h3>
+    <p>Turnuva operasyon durum raporunu indir.</p>
+    <div class="pdf-options">
+      <label><input type="checkbox" checked id="pdf-done"> Tamamlananları göster</label>
+      <label><input type="checkbox" checked id="pdf-pending"> Bekleyenleri göster</label>
+      <label><input type="checkbox" id="pdf-timestamp"> Zaman damgası ekle</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="closePDF()">İptal</button>
+      <button class="btn-sm green" onclick="generatePDF()">İndir →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Modal -->
+<div class="modal-overlay" id="admin-modal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <span style="font-size:14px;font-weight:600;color:var(--amber)">⚙️ Yönetim Paneli</span>
+      <button class="btn-sm" onclick="closeAdmin()">✕ Kapat</button>
+    </div>
+    <div id="admin-content"></div>
+  </div>
+</div>
+
+<!-- Sub Modal (onaylar ve formlar) -->
+<div class="modal-overlay" id="sub-modal">
+  <div class="modal" id="sub-modal-content"></div>
+</div>
+
+</body>
+</html>
